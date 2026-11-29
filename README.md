@@ -5,8 +5,8 @@ Console detective game in C++ (3 files: `heist.h`, `heist.cpp`, `main.cpp`).
 ## Team
 | Name | Roll No | Modules |
 |------|---------|---------|
-| Student 1 | 25F-XXXX | (fill in) |
-| Student 2 | 25F-XXXX | (fill in) |
+| Student 1 | 25F-3067 | (1,4,5,8,11)|
+| Student 2 | 25F-3063 | ( 2,3,6,7,9,10,12,13,14) |
 
 ## How to build and run
 **Visual Studio:** create an empty C++ console project, add the 3 files, build and run.
