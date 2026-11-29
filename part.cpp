@@ -1,79 +1,89 @@
 // =====================================================================
-//  heist.cpp  -  Implementation file of THE LOCKER HEIST
-//  Every function declared in heist.h is defined here.
-//  Each function has a short comment (2 lines) above it.
-// =====================================================================
-#define _CRT_SECURE_NO_WARNINGS   // lets Visual Studio accept localtime()
-
-#include "heist.h"
-#include <fstream>
-#include <cstdlib>
-#include <ctime>
-
-// =====================================================================
-//  STRUCTS
+//  TILE RACK
 // =====================================================================
 
-// Default constructor makes an empty (unfilled) tile.
-// A blank space means "no letter yet".
-Tile::Tile() : tileLetter(' '), filled(false) {}
-
-// Constructor that sets the letter and the filled flag directly.
-// Used when we build a tile from the player's typed word.
-Tile::Tile(char letter, bool isFilled) : tileLetter(letter), filled(isFilled) {}
-
-// Two tiles are equal when their letters are equal.
-// We utilize this to compare typed letters with the clue.txt letters.
-bool operator==(const Tile& a, const Tile& b) {
-    return a.tileLetter == b.tileLetter;
+// Creates an empty rack that can hold maxTiles letters.
+// Both arrays are DynamicArray objects (templates, Module 8).
+TileRack::TileRack(int maxTiles) : tiles(maxTiles), positions(maxTiles), maxSize(maxTiles) {
+    // ---- Old raw DMA logic (kept as a comment, replaced by DynamicArray) ----
+    // Tile* rackTiles = new Tile[maxTiles];
+    // int*  rackPositions = new int[maxTiles];
+    // tileCount = 0;
 }
 
-// Prints a tile like [A] or [ ] when it is empty.
-// Used by the Scrabble board display.
-ostream& operator<<(ostream& out, const Tile& t) {
-    out << "[" << (t.filled ? t.tileLetter : ' ') << "]";
-    return out;
-}
+// Copy constructor: DynamicArray already makes deep copies.
+// So the new rack never shares memory with the old one.
+TileRack::TileRack(const TileRack& other)
+    : tiles(other.tiles), positions(other.positions), maxSize(other.maxSize) {}
 
-// Reads a single letter from the stream into the tile.
-// The tile becomes filled after a successful read.
-istream& operator>>(istream& in, Tile& t) {
-    char letter;
-    if (in >> letter) {
-        t.tileLetter = letter;
-        t.filled = true;
+// Assignment operator performs a deep copy as well.
+// Self-assignment is safe.
+TileRack& TileRack::operator=(const TileRack& other) {
+    if (this != &other) {
+        tiles = other.tiles;
+        positions = other.positions;
+        maxSize = other.maxSize;
     }
-    return in;
+    return *this;
 }
 
-// Default clue holds a '?' letter at position 0.
-// It means "this person has no clue" (e.g. the Detective).
-Clue::Clue() : clueLetter('?'), cluePosition(0), clueRow(WORD_2) {}
+// Destructor: the DynamicArray members free their own memory.
+// (Old raw version: delete[] rackTiles; delete[] rackPositions;)
+TileRack::~TileRack() {}
 
-// Builds a clue from a letter, a board position and a row.
-// This is the data that travels to the Scrabble board.
-Clue::Clue(char letter, int position, WordRow row) : clueLetter(letter), cluePosition(position), clueRow(row) {}
-
-// Two clues are equal if letter, position and row all match.
-// Overloaded so clue letters can be compared directly.
-bool operator==(const Clue& a, const Clue& b) {
-    return a.clueLetter == b.clueLetter && a.cluePosition == b.cluePosition && a.clueRow == b.clueRow;
+// Adds one letter and its board position to the rack.
+// Throws RackFullException when there is no space left.
+void TileRack::addTile(char letter, int position) {
+    if (isFull()) throw RackFullException("The rack is full, no more letters can be stored.");
+    tiles.push(Tile(letter, true));
+    positions.push(position);
 }
 
-// Default location is empty and not searched yet.
-// The real values are filled when locations.txt is read.
-Location::Location() : locName(""), letterClueLoc('?'), boardPosLoc(0), locRow(WORD_1), locSearchFlag(false) {}
-
-// Prints a location as: name (letter, position).
-// Useful for debugging and for showing a clue again.
-ostream& operator<<(ostream& out, const Location& loc) {
-    out << loc.locName << " (letter " << loc.letterClueLoc << ", position " << loc.boardPosLoc << ")";
-    return out;
+// Removes the last letter from the rack and returns it.
+// Throws RackEmptyException if the rack has nothing to remove.
+char TileRack::removeTile() {
+    if (isEmpty()) throw RackEmptyException("The rack is empty, there is nothing to remove.");
+    char letter = tiles[tiles.size() - 1].tileLetter;
+    tiles.resize(tiles.size() - 1);
+    positions.resize(positions.size() - 1);
+    return letter;
 }
 
-// Reads name, letter and position of a location from a stream.
-// Friend function: it can reach the members directly.
-istream& operator>>(istream& in, Location& loc) {
-    in >> loc.locName >> loc.letterClueLoc >> loc.boardPosLoc;
-    return in;
+// Checks whether the rack has reached its maximum size.
+// Used before adding a tile.
+bool TileRack::isFull() const { return tiles.size() >= maxSize; }
+
+// Checks whether the rack has no letters.
+// Used before removing a tile and by the display.
+bool TileRack::isEmpty() const { return tiles.size() == 0; }
+
+// Returns how many letters are stored right now.
+// Simple count of the tiles array.
+int TileRack::getCount() const { return tiles.size(); }
+
+// Returns all letters as one string in collection order.
+// Used to build the merged clue with operator+.
+string TileRack::getLetters() const {
+    string result = "";
+    for (int i = 0; i < tiles.size(); i++) result += tiles[i].tileLetter;
+    return result;
+}
+
+// Shows every letter with the board position it belongs to.
+// Prints (empty) if nothing was collected yet.
+void TileRack::display() const {
+    if (isEmpty()) {
+        cout << "(empty)" << endl;
+        return;
+    }
+    for (int i = 0; i < tiles.size(); i++) {
+        cout << tiles[i].tileLetter << "(pos " << positions[i] << ") ";
+    }
+    cout << endl;
+}
+
+// Merges two racks into ONE clue string with a space in between.
+// Example: rack1 "ALF" + rack2 "SPA" gives "ALF SPA".
+string TileRack::operator+(const TileRack& other) const {
+    return getLetters() + " " + other.getLetters();
 }
