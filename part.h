@@ -1,33 +1,39 @@
 // =====================================================================
-//  CLASS: Scrabble
+//  CLASS: Cottage
 // =====================================================================
 
-// ===== Class Begin: Scrabble =====
-// Virtual Scrabble board with two rows (Word 1 = 7 tiles, Word 2 = 8 tiles).
-class Scrabble {
+// ===== Class Begin: Cottage =====
+// Holds the seven locations. Aggregation: Cottage <>-- Location array.
+class Cottage {
 private:
-    DynamicArray<Tile> rowOne;
-    DynamicArray<Tile> rowTwo;
-    string targetWord[2];
-    bool solved[2];
-
-    DynamicArray<Tile>& rowRef(WordRow row);
-    const DynamicArray<Tile>& rowRef(WordRow row) const;
+    DynamicArray<Location> LocCache;
 public:
-    Scrabble();
-    Scrabble(const Scrabble& other);
-    Scrabble& operator=(const Scrabble& other);
-    ~Scrabble();
+    Cottage();
+    Cottage(const Cottage& other);
+    Cottage& operator=(const Cottage& other);
+    ~Cottage();
 
-    void loadWords(const string& word1, const string& word2);
-    void placeLetter(const Clue& clue);
-    bool isRowComplete(WordRow row) const;
-    bool checkWord(WordRow row, const string& typedWord) const;
-    void markSolved(WordRow row);
-    bool isSolved(WordRow row) const;
-    bool bothSolved() const;
-    string getWordOnBoard(WordRow row) const;
-    void display() const;
+    void loadFromFile(const string& fileName, int culpritColumn);
+    int getLocationCount() const;
+    bool isSearched(int index) const;
+    string getLocationName(int index) const;
+    Clue searchLocation(int index);
+    Clue getLocationClue(int index) const;
+    void displayLocations() const;
+};
 
-    friend ostream& operator<<(ostream& out, const Scrabble& board);
+// =====================================================================
+//  CLASS: ScoreBoard
+// =====================================================================
+
+// ===== Class Begin: ScoreBoard =====
+// Saves and shows results of all games in a text file.
+class ScoreBoard {
+private:
+    string fileName;
+public:
+    ScoreBoard(const string& file);
+    void addScore(const string& detective, const string& result, int credibility,
+                  int turnsLeft, const string& culpritRole) const;
+    void displayAll() const;
 };
