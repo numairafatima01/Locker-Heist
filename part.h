@@ -1,72 +1,118 @@
 // =====================================================================
-//  heist.h  -  Header file of THE LOCKER HEIST
-//  CL1004 Object Oriented Programming - Semester Project (BCS 3, Fall 26)
-//  This file only DECLARES things (interface). The definitions live in
-//  heist.cpp and the driver (main) lives in main.cpp.
-// =====================================================================
-#ifndef HEIST_H
-#define HEIST_H
-
-#include <iostream>
-#include <string>
-using namespace std;
-
-// =====================================================================
-//  ENUMERATIONS
-//  Enums give readable names to fixed sets of values, so we utilize
-//  them instead of "magic numbers" like 0, 1, 2 in the game logic.
+//  TEMPLATE: DynamicArray<T>
+//  A generic growable array (we are not allowed to use STL vector).
+//  Cottage, Scrabble and TileRack utilize it instead of raw DMA.
 // =====================================================================
 
-// WordRow tells us which of the two Scrabble rows a letter belongs to.
-// WORD_1 is built from locations (7 letters), WORD_2 from people (8 letters).
-enum WordRow { WORD_1 = 0, WORD_2 = 1 };
+// ===== Class Begin: DynamicArray =====
+template <typename T>
+class DynamicArray {
+private:
+    T* data;
+    int count;
+    int capacity;
 
-// GameState stores where the player currently is inside the program.
-// We utilize it to decide which menu the engine must show next.
-enum GameState { GAME_MENU, GAME_PLAYING, GAME_WON, GAME_LOST, GAME_EXIT };
+    // Doubles the capacity when the array is full.
+    // A new block is allocated, old items are copied and old block is freed.
+    void grow() {
+        int newCapacity = capacity * 2;
+        T* newData = new T[newCapacity];
+        for (int i = 0; i < count; i++) {
+            newData[i] = data[i];
+        }
+        delete[] data;
+        data = newData;
+        capacity = newCapacity;
+    }
 
-// MenuChoice names the five options of the Main Menu.
-// Utilizing an enum makes the switch statement easy to read.
-enum MenuChoice { MENU_NEW_GAME = 1, MENU_SCOREBOARD, MENU_ABOUT, MENU_RULES, MENU_EXIT };
+public:
+    // Constructor allocates the first block of heap memory.
+    // A capacity below 1 is corrected to 1.
+    DynamicArray(int startCapacity = 4) {
+        if (startCapacity < 1) startCapacity = 1;
+        data = new T[startCapacity];
+        count = 0;
+        capacity = startCapacity;
+    }
 
-// =====================================================================
-//  STRUCTURES
-//  Structs are used to improve code reusability: one small data carrier
-//  can be utilized by many classes (Cottage, Scrabble, TileRack...).
-// =====================================================================
+    // Copy constructor performs a DEEP copy of the other array.
+    // It allocates its own block so both arrays stay independent.
+    DynamicArray(const DynamicArray& other) {
+        data = new T[other.capacity];
+        count = other.count;
+        capacity = other.capacity;
+        for (int i = 0; i < count; i++) {
+            data[i] = other.data[i];
+        }
+    }
 
-// Tile is one slot of the Scrabble board / one letter in a rack.
-// "filled" tells us whether a letter has been placed in that slot.
-struct Tile {
-    char tileLetter;
-    bool filled;
-    Tile();
-    Tile(char letter, bool isFilled);
-    friend bool operator==(const Tile& a, const Tile& b);
-    friend ostream& operator<<(ostream& out, const Tile& t);
-    friend istream& operator>>(istream& in, Tile& t);
-};
+    // Assignment operator also performs a deep copy.
+    // Self-assignment is checked so we never free our own data by mistake.
+    DynamicArray& operator=(const DynamicArray& other) {
+        if (this != &other) {
+            T* newData = new T[other.capacity];
+            for (int i = 0; i < other.count; i++) {
+                newData[i] = other.data[i];
+            }
+            delete[] data;
+            data = newData;
+            count = other.count;
+            capacity = other.capacity;
+        }
+        return *this;
+    }
 
-// Clue is a carrier: it moves one letter + its board position from a
-// Location or a Character to the Scrabble board and the TileRack.
-struct Clue {
-    char clueLetter;
-    int cluePosition;
-    WordRow clueRow;
-    Clue();
-    Clue(char letter, int position, WordRow row);
-    friend bool operator==(const Clue& a, const Clue& b);
-};
+    // Destructor releases the heap block so there is no memory leak.
+    // It is called automatically when the owner object dies.
+    ~DynamicArray() {
+        delete[] data;
+    }
 
-// Location describes one of the seven rooms of the cottage (Word 1).
-// locSearchFlag remembers whether the detective already searched it.
-struct Location {
-    string locName;
-    char letterClueLoc;
-    int boardPosLoc;
-    WordRow locRow;
-    bool locSearchFlag;
-    Location();
-    friend ostream& operator<<(ostream& out, const Location& loc);
-    friend istream& operator>>(istream& in, Location& loc);
+    // Adds a new item at the end of the array.
+    // The array grows automatically if there is no space left.
+    void push(const T& item) {
+        if (count == capacity) grow();
+        data[count++] = item;
+    }
+
+    // Sets the logical size to newSize and fills new slots with T().
+    // Used by Scrabble to prepare empty rows of 7 and 8 tiles.
+    void resize(int newSize) {
+        if (newSize < 0) newSize = 0;
+        while (capacity < newSize) grow();
+        for (int i = count; i < newSize; i++) {
+            data[i] = T();
+        }
+        count = newSize;
+    }
+
+    // Removes every item logically (memory block is kept for reuse).
+    // Handy when a file is loaded again for a new game.
+    void clear() {
+        count = 0;
+    }
+
+    // Returns a reference to the item at index, with bounds checking.
+    // Throws InvalidPositionException for a bad index.
+    T& operator[](int index) {
+        if (index < 0 || index >= count)
+            throw InvalidPositionException("Array index " + numberToText(index) + " is out of range.");
+        return data[index];
+    }
+
+    // Const version of operator[] used inside const member functions.
+    // It also checks the index before returning the item.
+    const T& operator[](int index) const {
+        if (index < 0 || index >= count)
+            throw InvalidPositionException("Array index " + numberToText(index) + " is out of range.");
+        return data[index];
+    }
+
+    // Returns how many items are stored right now.
+    // Useful for loops and for full/empty checks.
+    int size() const { return count; }
+
+    // Tells whether the array has no items.
+    // Returns true when count is zero.
+    bool isEmpty() const { return count == 0; }
 };
