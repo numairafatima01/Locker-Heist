@@ -1,27 +1,33 @@
 // =====================================================================
-//  CLASS: TileRack
+//  CLASS: Scrabble
 // =====================================================================
 
-// ===== Class Begin: TileRack =====
-// Stores the letters the detective has collected (letter + position).
-// Aggregation: the rack holds Tile objects inside a DynamicArray.
-class TileRack {
+// ===== Class Begin: Scrabble =====
+// Virtual Scrabble board with two rows (Word 1 = 7 tiles, Word 2 = 8 tiles).
+class Scrabble {
 private:
-    DynamicArray<Tile> tiles;
-    DynamicArray<int> positions;
-    int maxSize;
-public:
-    TileRack(int maxTiles = 8);
-    TileRack(const TileRack& other);
-    TileRack& operator=(const TileRack& other);
-    ~TileRack();
+    DynamicArray<Tile> rowOne;
+    DynamicArray<Tile> rowTwo;
+    string targetWord[2];
+    bool solved[2];
 
-    void addTile(char letter, int position);
-    char removeTile();
-    bool isFull() const;
-    bool isEmpty() const;
-    int getCount() const;
-    string getLetters() const;
+    DynamicArray<Tile>& rowRef(WordRow row);
+    const DynamicArray<Tile>& rowRef(WordRow row) const;
+public:
+    Scrabble();
+    Scrabble(const Scrabble& other);
+    Scrabble& operator=(const Scrabble& other);
+    ~Scrabble();
+
+    void loadWords(const string& word1, const string& word2);
+    void placeLetter(const Clue& clue);
+    bool isRowComplete(WordRow row) const;
+    bool checkWord(WordRow row, const string& typedWord) const;
+    void markSolved(WordRow row);
+    bool isSolved(WordRow row) const;
+    bool bothSolved() const;
+    string getWordOnBoard(WordRow row) const;
     void display() const;
-    string operator+(const TileRack& other) const;   // merge two racks with a space
+
+    friend ostream& operator<<(ostream& out, const Scrabble& board);
 };
